@@ -1,10 +1,10 @@
 # herdr integration
 
 The overlay is controlled from herdr by a local plugin whose actions are thin
-wrappers around `/opt/hdmxt/bin/hdmxt`. Nothing about rendering lives in herdr.
+wrappers around `~/.hdmxt/bin/hdmxt`. Nothing about rendering lives in herdr.
 
 ```
-herdr prefix+m  ->  local.hdmxt.toggle-min  ->  /opt/hdmxt/bin/hdmxt toggle-min-overlay
+herdr prefix+m  ->  local.hdmxt.toggle-min  ->  ~/.hdmxt/bin/hdmxt toggle-min-overlay
                                                    |
                           (no tty in herdr action) └─ POST /hdmxt/push
                                                          |

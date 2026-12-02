@@ -7,7 +7,6 @@
 # ttyd owns the PTY; hdmxtd owns the published port and serves the page.
 set -euo pipefail
 
-root=$(cd "$(dirname "$0")/.." && pwd)
 home=${HDMXT_HOME:-$HOME/.hdmxt}
 state=${HDMXT_STATE:-$home}
 pub=${HDMXT_PORT:-11031}
@@ -19,10 +18,25 @@ while [ $# -gt 0 ]; do
     --no-ttyd) no_ttyd=1 ;;
     --port) pub=$2; shift ;;
     --ttyd-port) ttyd_port=$2; shift ;;
+    -h|--help)
+      echo "usage: hdmxt_serve [--no-ttyd] [--port N] [--ttyd-port N]"
+      echo "  ttyd on 127.0.0.1:\$HDMXT_TTYD_PORT (default 11030), hdmxtd on 0.0.0.0:\$HDMXT_PORT (11031)"
+      exit 0 ;;
     *) echo "hdmxt_serve: unknown option $1" >&2; exit 1 ;;
   esac
   shift
 done
+
+self_root=$(cd "$(dirname "$0")/.." && pwd)
+[ -f "${HDMXT_HOME:-$HOME/.hdmxt}/env" ] && . "${HDMXT_HOME:-$HOME/.hdmxt}/env"
+root=${HDMXT_HOME:-$HOME/.hdmxt}
+if [ ! -f "$root/server/hdmxtd.py" ]; then
+  root=$self_root
+fi
+if [ ! -f "$root/server/hdmxtd.py" ]; then
+  echo "hdmxt_serve: set HDMXT_HOME to the clone (no server/hdmxtd.py under $root)" >&2
+  exit 1
+fi
 
 mkdir -p "$state"
 [ -f "$root/web/index.html" ] || "$root/scripts/build_page.sh"
@@ -37,8 +51,14 @@ if [ "$no_ttyd" = 0 ]; then
   if ss -ltn | grep -q ":$ttyd_port "; then
     echo "hdmxt_serve: ttyd already on $ttyd_port, using it"
   else
-    command -v ttyd >/dev/null || { echo "hdmxt_serve: ttyd not found" >&2; exit 1; }
-    ttyd -p "$ttyd_port" -i 127.0.0.1 -W \
+    ttyd_bin=$(command -v ttyd || true)
+    if [ -z "$ttyd_bin" ]; then
+      for candidate in "$HOME/.local/bin/ttyd" "$root/bin/ttyd"; do
+        [ -x "$candidate" ] && ttyd_bin=$candidate && break
+      done
+    fi
+    [ -n "$ttyd_bin" ] || { echo "hdmxt_serve: ttyd not found (install with --ttyd)" >&2; exit 1; }
+    "$ttyd_bin" -p "$ttyd_port" -i 127.0.0.1 -W \
       -t enableTrzsz=true -t enableSixel=true -t enableZmodem=true \
       /bin/bash >"$state/ttyd.log" 2>&1 &
     ttyd_pid=$!

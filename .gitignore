@@ -12,6 +12,7 @@ events.sock
 *.pid
 .hdmxt/
 *.env
+env
 
 # test artifacts
 shots/

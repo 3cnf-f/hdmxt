@@ -18,20 +18,31 @@ herdr pane  ->  hdmxt ...  ->  hdmxtd (front door)  ->  browser overlay
 
 ## Install
 
+The clone **is** the installation. Clone into `~/.hdmxt` and run its installer:
+
 ```sh
-sudo ./scripts/install.sh --ttyd --plugin
+git clone https://github.com/3cnf-f/hdmxt.git ~/.hdmxt
+~/.hdmxt/scripts/install.sh --deps --plugin
 ```
 
-That installs code to `/opt/hdmxt`, creates `~/.hdmxt/env` (token, session,
-logs, events), adds a guarded block to `~/.bashrc`, links the herdr plugin, and
-builds the page from the installed ttyd.
+That installs ttyd 1.7.7 and trzsz 1.2.0 (checksum pinned) if missing, copies
+`hdmxt`, `hdmxt_serve` and `hdmxt_osc52` into `/opt/hdmxt/bin` (no symlinks),
+writes `~/.hdmxt/env`, adds a guarded block to `~/.bashrc`, links the herdr
+plugin, and builds the page from the installed ttyd.
+
+Scripts stay in `~/.hdmxt/scripts`; token, session, events and logs live in
+`~/.hdmxt` beside them and are gitignored. Update with:
+
+```sh
+git -C ~/.hdmxt pull && ~/.hdmxt/scripts/install.sh
+```
 
 Start it (ttyd on 127.0.0.1:11030, hdmxtd on 0.0.0.0:11031):
 
 ```sh
 /opt/hdmxt/bin/hdmxt_serve
-# or, detached:
-podman exec -d <container> /opt/hdmxt/bin/hdmxt_serve
+# or detached from the host:
+podman exec -d <container> /root/.hdmxt/bin/hdmxt_serve
 ```
 
 Your tunnel or published port must point at **11031**. ttyd stays private.
