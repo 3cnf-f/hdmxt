@@ -78,7 +78,7 @@ Focus is visible: accent border (inset in fullscreen), brighter header, `▸ nam
 
 ## herdr
 
-The local plugin (`/work/plugin/herdr-overlay`) exposes actions for the same
+The local plugin (`/opt/hdmxt/plugin/hdmxt`) exposes actions for the same
 operations. herdr actions have no tty and no `HERDR_*` env, so they use the
 registered session and the HTTP push path. See `docs/herdr.md`.
 

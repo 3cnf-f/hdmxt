@@ -1,0 +1,46 @@
+# generated page: built from the installed ttyd at install time
+web/index.html
+web/vendor/
+
+# runtime state (token, session, events, logs, pids) - never commit
+token
+session
+events.jsonl
+events.jsonl.*
+events.sock
+*.log
+*.pid
+.hdmxt/
+*.env
+
+# test artifacts
+shots/
+.screenshots/
+*.report.json
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# downloaded binaries
+ttyd
+ttyd.x86_64
+
+# editors / OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# local scratch
+*.tmp
+*.bak

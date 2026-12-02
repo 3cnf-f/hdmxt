@@ -68,7 +68,7 @@ debugging.
 ## D9 - tests use the provided Playwright server, pinned to v1.49
 
 The remote server rejects mismatched clients (428). The venv lives at
-`/root/.venvs/overlay` (outside the repo) and `scripts/test.sh` uses it.
+`~/.venvs/hdmxt` (outside the repo) and `scripts/test.sh` uses it.
 Assertions read `window.term` (buffer API), not DOM text: ttyd renders with
 WebGL, so there are no text nodes.
 

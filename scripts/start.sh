@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Start a dev stack: ttyd on HDMXT_TTYD_PORT (default 11030), hdmxtd on HDMXT_PORT (11031).
-# Stop with scripts/stop.sh. Logs and pids live in /root/.hdmxt.
+# Stop with scripts/stop.sh. Logs and pids live in $HOME/.hdmxt.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-state=${HDMXT_STATE:-/root/.hdmxt}
+state=${HDMXT_STATE:-$HOME/.hdmxt}
 ttyd_port=${HDMXT_TTYD_PORT:-11030}
 pub_port=${HDMXT_PORT:-11031}
 

@@ -120,14 +120,14 @@ command from another pane — not typing into the hidden shell.
 {"view":"<id>","box":"<name>","req":"<id>","type":"click|close|pick|error","data":{}}
 ```
 
-overlayd appends each event to `/root/.hdmxt/events.jsonl` and writes one line
-to `/root/.hdmxt/events.sock`. `hdmxt pick` opens the socket, sends its
+overlayd appends each event to `~/.hdmxt/events.jsonl` and writes one line
+to `~/.hdmxt/events.sock`. `hdmxt pick` opens the socket, sends its
 `req`, waits for a matching event with a timeout, prints the choice on stdout
 and exits. Closing the overlay with Escape sends `close` with `data.reason`.
 
 ## Security model
 
-* Token: 32 random bytes, `/root/.hdmxt/token`, mode 0600. overlayd injects
+* Token: 32 random bytes, `~/.hdmxt/token`, mode 0600. overlayd injects
   it as `<meta name="hdmxt-token">` when it serves `/`, so the page has it
   synchronously; `/hdmxt/config` still exists for diagnostics. Required on the OSC
   payload and on every POST.

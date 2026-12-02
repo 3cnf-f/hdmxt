@@ -17,11 +17,11 @@ What to do:
 ```sh
 git clone <repo> /opt/hdmxt
 /opt/hdmxt/scripts/install.sh --ttyd --plugin
-export HDMXT_STATE="$HOME/.local/state/hdmxt"
+export HDMXT_STATE="$HOME/.hdmxt"
 /opt/hdmxt/scripts/start.sh
 ```
 
-`install.sh` copies the tree to `$PREFIX/lib/hdmxt`, links `hdmxt`/`osc52` into
+`install.sh` copies the tree to `/opt/hdmxt`, links `hdmxt`/`osc52` into
 `$PREFIX/bin`, installs bash completion, optionally fetches ttyd 1.7.7 and links
 the herdr plugin, then rebuilds the page against the installed ttyd.
 
@@ -46,10 +46,10 @@ whole reason the project does not fork ttyd.
 
 ## State and ports
 
-- State: `$HDMXT_STATE` (default `/root/.hdmxt` in this container; the
-  installer uses `$HOME/.local/state/hdmxt`). Contains the token (0600), the
+- State: `$HDMXT_STATE` (default `~/.hdmxt` in this container; the
+  installer uses `$HOME/.hdmxt`). Contains the token (0600), the
   registered session, and the event log.
-- Ports: `11031` public, ttyd private on `127.0.0.1:11032`.
+- Ports: `11031` public, ttyd private on `127.0.0.1:11030`.
 - The tunnel must map a hostname root to 11031; `/ws` and `/hdmxt/*` are not
   separate routes.
 
@@ -74,7 +74,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 COPY . /opt/hdmxt
 RUN /opt/hdmxt/scripts/install.sh --ttyd
-ENV HDMXT_STATE=/root/.local/state/hdmxt
+ENV HDMXT_STATE=~/.hdmxt
 EXPOSE 11031
 CMD ["/opt/hdmxt/scripts/start.sh"]
 ```

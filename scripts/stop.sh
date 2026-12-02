@@ -4,7 +4,7 @@
 # take something else down.
 set -uo pipefail
 
-state=${HDMXT_STATE:-/root/.hdmxt}
+state=${HDMXT_STATE:-$HOME/.hdmxt}
 
 stop_one() {
   local name=$1 file="$state/$1.pid" want=$2 pid

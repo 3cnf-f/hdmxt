@@ -15,10 +15,10 @@ from playwright.sync_api import sync_playwright
 
 from helpers import BROWSER, BASE, CLI, OSC52, register, run_overlay, wait_shell
 
-LOCAL = "http://127.0.0.1:11031"
+LOCAL = BASE
 SESSION = "t-content"
 FIX = Path(__file__).resolve().parent / "fixtures"
-STATE = Path(os.environ.get("HDMXT_STATE", "/root/.hdmxt"))
+STATE = Path(os.environ.get("HDMXT_STATE", str(Path.home() / ".hdmxt")))
 
 
 def token() -> str:

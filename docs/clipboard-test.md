@@ -29,7 +29,7 @@ Enter. Do not treat a read error as a failed copy.
 ## 1. Plain shell (baseline)
 
 ```sh
-printf 'CLI-MARK-1' | /work/bin/hdmxt_osc52
+printf 'CLI-MARK-1' | hdmxt_osc52
 ```
 
 Probe: `text: "CLI-MARK-1"`. If this fails, stop — the page is stale or
@@ -57,7 +57,7 @@ env -u HERDR_ENV -u HERDR_SOCKET_PATH -u HERDR_PANE_ID -u HERDR_TAB_ID \
 Open herdr in the ttyd shell, use any pane, and run the same helper:
 
 ```sh
-printf 'HERDR-MARK-1' | /work/bin/hdmxt_osc52
+printf 'HERDR-MARK-1' | hdmxt_osc52
 ```
 
 Probe: `text: "HERDR-MARK-1"`.

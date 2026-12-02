@@ -1,80 +1,89 @@
-# terminal overlay layer
+# hdmxt
 
-A floating overlay over a ttyd/xterm.js terminal, driven by `hdmxt`, so
-bash, nvim and herdr can show and control web content without leaving the
-terminal. Personal use, behind Cloudflare Access.
-
-Read `AGENTS.md` for the ground rules, `docs/protocol.md` for the wire format,
-`docs/decisions.md` for why the pieces are shaped this way.
-
-## Layout
+A floating web overlay over a [ttyd](https://github.com/tsl0922/ttyd) terminal,
+controlled by herdr sessions. Show HTML, SVG, images or plain text next to the
+terminal; target another device by naming its herdr session; copy from the
+terminal with OSC 52.
 
 ```
-web/index.html        generated: ttyd's page + three injected tags
-web/vendor/           the unmodified ttyd page we extracted
-web/hdmxt/               our code (hdmxt_boot.js, hdmxt.js, hdmxt.css)
-server/hdmxtd.py    single front door: page, /ws proxy, /hdmxt/* control
-scripts/build_page.sh fetch ttyd's page and inject our tags
-scripts/start.sh      private ttyd :11032 + overlayd :11031
-scripts/stop.sh       stop only what start.sh started
-scripts/test.sh       run tests with the pinned Playwright client
-tests/                HTTP + browser tests
-docs/                 protocol, decisions, verification log
-shots/                test artifacts (screenshots, reports)
+herdr pane  ->  hdmxt ...  ->  hdmxtd (front door)  ->  browser overlay
 ```
+
+## Requirements
+
+- Debian (or similar) with `python3`, `wget`, `curl`, `ss` (iproute2)
+- ttyd 1.7.7 (installed by `--ttyd`, checksum pinned)
+- herdr for session registration and plugin actions (optional for direct use of
+  `hdmxt --session ...`)
 
 ## Install
 
 ```sh
-./scripts/install.sh --ttyd --plugin     # code, ttyd if missing, herdr plugin
-export HDMXT_STATE="$HOME/.local/state/hdmxt"
-./scripts/start.sh
-hdmxt register
+sudo ./scripts/install.sh --ttyd --plugin
 ```
 
-The installer copies the tree to `$PREFIX/lib/hdmxt` (default `~/.local`),
-links `hdmxt`/`osc52` into `$PREFIX/bin`, installs bash completion, and rebuilds
-the page against the installed ttyd. Nothing is started unless `--start`.
-Details and the Containerfile sketch: `docs/packaging.md`.
+That installs code to `/opt/hdmxt`, creates `~/.hdmxt/env` (token, session,
+logs, events), adds a guarded block to `~/.bashrc`, links the herdr plugin, and
+builds the page from the installed ttyd.
 
-## Quickstart
+Start it (ttyd on 127.0.0.1:11030, hdmxtd on 0.0.0.0:11031):
 
 ```sh
-./scripts/build_page.sh     # only after a ttyd upgrade
-./scripts/start.sh
-./scripts/test.sh
-# open http://<host>:11031/   (or the Cloudflare hostname mapped to 11031)
-./scripts/stop.sh
+/opt/hdmxt/bin/hdmxt_serve
+# or, detached:
+podman exec -d <container> /opt/hdmxt/bin/hdmxt_serve
 ```
 
-Logs and pids: `/root/.hdmxt/`. Token: `/root/.hdmxt/token` (0600).
+Your tunnel or published port must point at **11031**. ttyd stays private.
 
-Ports: 11031 is the published one; ttyd listens on 127.0.0.1:11032 only.
-The page must be served at the root of a hostname: ttyd's WebSocket is `/ws` and
-our assets are `/hdmxt/*`, so a path-prefixed tunnel route would break both.
+## Use
 
-## Status
+From a herdr pane:
 
-* **CP1 done (local and through Cloudflare):** ttyd's own bundle, our code
-  inlined, private OSC (7777) received, views registered.
-* **CP2 done (local + Cloudflare):** `hdmxt show-overlay/hide-overlay/fullscreen-overlay` through the
-  OSC channel, non-modal overlay, close button, focus rules, token checks.
-* **Content done (local):** `hdmxt file <path>` uploads to
-  overlayd and renders same-origin; HTML in a sandboxed iframe, images/SVG as
-  `<img>`. 29 tests.
-* **Window controls (local):** named boxes, collapse to a bottom bar, restore,
-  fullscreen, move/resize by mouse or keys, focus cycling with a visual cue,
-  close. 43 tests.
-* **Events (local):** close events reach a waiter; `hdmxt pick` returns the
-  chosen line; `hdmxt windows` lists live boxes.
-* **herdr (local):** local plugin actions, session registration, and an HTTP
-  push path for callers without a tty. 60 tests.
-* **Next:** events back to the caller, then the picker bridge.
+```sh
+hdmxt register                       # prints the session, binds the screen
+hdmxt file ~/report.html             # html/svg/png/jpg/gif/webp/avif/txt
+hdmxt show-overlay 'hello'
+hdmxt minimize-overlay / restore-overlay / fullscreen-overlay
+hdmxt focus-overlay / cycle-overlay / focus-terminal
+hdmxt windows / hdmxt sessions
+printf 'one\ntwo\n' | hdmxt pick
+```
 
-## Notes for the next session
+`--session <name>` targets another registered session. See `hdmxt --help`,
+`docs/controls.md`, `docs/herdr.md` and `docs/protocol.md`.
 
-* ttyd exposes `window.term`; use its buffer API, not DOM text (WebGL renderer).
-* ttyd multiplexes one PTY to all its clients, so an OSC is seen by every view
-  of that instance. `docs/protocol.md` describes how `view` targeting works.
-* Test client must match the Playwright server: `playwright==1.49.1` in
-  `/root/.venvs/overlay`. No node, no npm.
+Copy from the terminal with OSC 52:
+
+```sh
+printf 'hello' | hdmxt_osc52
+```
+
+## Layout
+
+```
+bin/hdmxt              CLI
+bin/hdmxt_serve        start ttyd + front door
+bin/hdmxt_osc52        OSC 52 copy helper
+server/hdmxtd.py       page, /ws reverse proxy, /hdmxt/* control
+web/hdmxt/             overlay JS/CSS, inlined into the page at build time
+scripts/               build, start, stop, test, install
+plugin/hdmxt/          herdr plugin (actions call hdmxt)
+tests/                 HTTP + Playwright tests
+docs/                  protocol, controls, herdr, packaging, decisions
+```
+
+## Tests
+
+The browser tests need a Playwright endpoint and a venv pinned to its version:
+
+```sh
+HDMXT_TEST_PORT=11033 HDMXT_STATE=~/.hdmxt-dev HDMXT_URL=http://127.0.0.1:11033 \
+  ./scripts/test.sh
+```
+
+See `docs/packaging.md` for ports, state, and running in other containers.
+
+## License
+
+MIT. See `LICENSE`.

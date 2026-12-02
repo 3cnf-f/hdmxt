@@ -19,9 +19,9 @@ from playwright.sync_api import sync_playwright
 
 from helpers import BROWSER, BASE, CLI, OSC52, wait_shell
 
-LOCAL = "http://127.0.0.1:11031"
+LOCAL = BASE
 SHOTS = Path(__file__).resolve().parent.parent / "shots"
-STATE = Path(os.environ.get("HDMXT_STATE", "/root/.hdmxt"))
+STATE = Path(os.environ.get("HDMXT_STATE", str(Path.home() / ".hdmxt")))
 
 
 def get(path: str) -> bytes:

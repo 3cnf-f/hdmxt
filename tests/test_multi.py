@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 from helpers import BROWSER, BASE, CLI, OSC52, overlay_env, register, run_overlay, wait_shell
 
 SESSION = "t-multi"
-STATE = Path(os.environ.get("HDMXT_STATE", "/root/.hdmxt"))
+STATE = Path(os.environ.get("HDMXT_STATE", str(Path.home() / ".hdmxt")))
 
 
 class MultiWindowTests(unittest.TestCase):

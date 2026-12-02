@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI = str(ROOT / "bin" / "hdmxt")
 OSC52 = str(ROOT / "bin" / "hdmxt_osc52")
 PORT = os.environ.get("HDMXT_TEST_PORT", "11031")
-BROWSER = f"http://xterm_harness:{PORT}/"
+HOST = os.environ.get("HDMXT_TEST_HOST", "127.0.0.1")
+BROWSER = f"http://{HOST}:{PORT}/"
 BASE = f"http://127.0.0.1:{PORT}"
 
 

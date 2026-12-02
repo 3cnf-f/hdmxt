@@ -73,7 +73,7 @@ BRC
 fi
 
 if [ "$with_plugin" = 1 ] && command -v herdr >/dev/null; then
-  herdr plugin link "$prefix/plugin/herdr-overlay" >/dev/null 2>&1 || true
+  herdr plugin link "$prefix/plugin/hdmxt" >/dev/null 2>&1 || true
 fi
 
 ( cd "$prefix" && PATH="$prefix/bin:$PATH" HDMXT_STATE="$home" ./scripts/build_page.sh )
