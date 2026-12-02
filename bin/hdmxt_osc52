@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# osc52 - copy stdin (or arguments) to the terminal's clipboard via OSC 52.
+#
+#   printf 'hello' | osc52
+#   osc52 hello world
+#
+# Writes to /dev/tty, so pipes and redirections on stdout do not matter.
+set -euo pipefail
+
+if [ "$#" -gt 0 ]; then
+  data=$*
+else
+  data=$(cat)
+fi
+
+b64=$(printf '%s' "$data" | base64 -w0)
+if [ "${#b64}" -gt 350000 ]; then
+  echo "osc52: payload too large (${#b64} bytes of base64)" >&2
+  exit 1
+fi
+
+if ! printf '\033]52;c;%s\007' "$b64" > /dev/tty 2>/dev/null; then
+  echo "osc52: no controlling terminal (run inside the ttyd shell)" >&2
+  exit 1
+fi

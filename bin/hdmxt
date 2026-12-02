@@ -1,0 +1,510 @@
+#!/usr/bin/env python3
+"""hdmxt - herdr misc terminal: control the web overlay for a herdr session.
+
+One name: the herdr session. Register it once from a herdr pane, then every
+command targets that session unless --session says otherwise.
+
+  hdmxt register                    # prints the session name
+  hdmxt --session other file page.html
+  hdmxt show-overlay --window notes 'text'
+  hdmxt minimize-overlay
+  hdmxt sessions / hdmxt windows
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+STATE = os.environ.get("HDMXT_STATE", os.path.expanduser("~/.hdmxt"))
+BASE = os.environ.get("HDMXT_URL", "http://127.0.0.1:11031")
+SOCK = os.path.join(STATE, "events.sock")
+
+TYPES = {
+    ".html": ("html", "text/html; charset=utf-8"),
+    ".htm": ("html", "text/html; charset=utf-8"),
+    ".svg": ("svg", "image/svg+xml"),
+    ".png": ("image", "image/png"),
+    ".jpg": ("image", "image/jpeg"),
+    ".jpeg": ("image", "image/jpeg"),
+    ".gif": ("image", "image/gif"),
+    ".webp": ("image", "image/webp"),
+    ".avif": ("image", "image/avif"),
+    ".txt": ("text", "text/plain; charset=utf-8"),
+}
+
+COMMANDS = [
+    "register",
+    "sessions",
+    "windows",
+    "show-overlay",
+    "file",
+    "hide-overlay",
+    "close-overlay",
+    "toggle-overlay",
+    "minimize-overlay",
+    "restore-overlay",
+    "toggle-min-overlay",
+    "fullscreen-overlay",
+    "focus-overlay",
+    "cycle-overlay",
+    "move-overlay",
+    "focus-terminal",
+    "pick",
+    "wait",
+]
+
+
+def token() -> str:
+    try:
+        with open(os.path.join(STATE, "token"), encoding="ascii") as fh:
+            tok = fh.read().strip()
+    except FileNotFoundError:
+        sys.exit("hdmxt: no token; is hdmxtd running?")
+    if not tok:
+        sys.exit("hdmxt: empty token file")
+    return tok
+
+
+def api(path: str, payload: dict | None = None, timeout: float = 5.0) -> dict:
+    data = None if payload is None else json.dumps(payload).encode()
+    req = urllib.request.Request(
+        BASE + path,
+        data=data,
+        method="POST" if payload is not None else "GET",
+        headers={"content-type": "application/json", "x-overlay-token": token()},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = r.read()
+            return json.loads(body) if body else {}
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:200]
+        if exc.code == 409:
+            sys.exit("hdmxt: no screen registered for that session")
+        sys.exit(f"hdmxt: {path} failed ({exc.code}): {detail}")
+    except OSError as exc:
+        sys.exit(f"hdmxt: cannot reach hdmxtd at {BASE}: {exc}")
+
+
+def pane_session() -> str | None:
+    """The session of the pane we run in. Plugin actions do not have this."""
+    for key in ("HERDR_SESSION", "HERDR_SESSION_NAME"):
+        value = os.environ.get(key)
+        if value:
+            return value
+    return None
+
+
+def socket_session() -> str | None:
+    sock = os.environ.get("HERDR_SOCKET_PATH")
+    if not sock:
+        return None
+    try:
+        out = subprocess.run(
+            ["herdr", "session", "list", "--json"], capture_output=True, text=True, timeout=5
+        )
+        for s in json.loads(out.stdout or "{}").get("sessions", []):
+            if s.get("socket_path") == sock:
+                return s.get("name")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return None
+
+
+def session_for(args) -> str:
+    sess = args.session or pane_session()
+    if sess:
+        return sess
+    # No pane env: a plugin action or a script. Its HERDR_SOCKET_PATH names the
+    # server's session, which is not necessarily the session shown in ttyd, so
+    # prefer the registered one.
+    active = api("/hdmxt/registered").get("session")
+    if active:
+        return active
+    sys.exit("hdmxt: no herdr session; run `hdmxt register` inside herdr")
+
+
+def push(cmd: str, args, **extra) -> None:
+    msg = {"cmd": cmd, "session": session_for(args)}
+    window = getattr(args, "window", None)
+    if window:
+        msg["name"] = window
+    req = getattr(args, "req", None)
+    if req:
+        msg["req"] = req
+    msg.update(extra)
+    api("/hdmxt/push", {"msg": {"v": 1, **msg}})
+
+
+def upload(path: str, ctype: str) -> str:
+    if path == "-":
+        data = sys.stdin.buffer.read()
+    else:
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except OSError as exc:
+            sys.exit(f"hdmxt: cannot read {path}: {exc.strerror}")
+    req = urllib.request.Request(
+        BASE + "/hdmxt/content",
+        data=data,
+        method="POST",
+        headers={"content-type": ctype, "x-overlay-token": token()},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r)["id"]
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:200]
+        sys.exit(f"hdmxt: upload failed ({exc.code}): {detail}")
+    except OSError as exc:
+        sys.exit(f"hdmxt: cannot reach hdmxtd at {BASE}: {exc}")
+
+
+# ------------------------------------------------------------------ commands
+
+
+def cmd_register(args) -> None:
+    if os.environ.get("HERDR_ENV") != "1" and not os.environ.get("HERDR_SOCKET_PATH"):
+        sys.exit("hdmxt: register must run inside a herdr pane")
+    session = args.session or pane_session() or socket_session()
+    if not session:
+        sys.exit("hdmxt: cannot determine the herdr session name")
+    payload = {"session": session}
+    if args.view:
+        payload["view"] = args.view
+    api("/hdmxt/register", payload)
+    print(session)
+
+
+def cmd_sessions(_args) -> None:
+    data = api("/hdmxt/sessions")
+    rows = data.get("sessions", [])
+    if not rows:
+        print("no registered sessions")
+        return
+    print(f"{'SESSION':24} SCREENS")
+    for row in rows:
+        print(f"{row['name']:24} {row.get('screens', 1)}")
+
+
+def cmd_windows(args) -> None:
+    session = session_for(args)
+    data = api("/hdmxt/windows?session=" + urllib.parse.quote(session))
+    found = 0
+    for view in data.get("views", []):
+        for box in view.get("boxes", []):
+            mark = "*" if box.get("focused") else " "
+            print(f"{mark} {box.get('name', '?'):20} {box.get('mode', '?'):6} {box.get('kind', '')}")
+            found += 1
+    if not found:
+        print("no windows")
+
+
+def cmd_show(args) -> None:
+    opts = {}
+    if args.title:
+        opts["title"] = args.title
+    if args.text:
+        opts["text"] = args.text
+    push("show", args, opts=opts)
+
+
+def cmd_file(args) -> None:
+    path = args.file
+    if args.type:
+        ctype = {
+            "html": "text/html; charset=utf-8",
+            "svg": "image/svg+xml",
+            "png": "image/png",
+            "jpg": "image/jpeg",
+            "gif": "image/gif",
+            "webp": "image/webp",
+            "avif": "image/avif",
+            "text": "text/plain; charset=utf-8",
+        }[args.type]
+        kind = args.type
+    else:
+        if path == "-":
+            sys.exit("hdmxt: stdin needs --type html|svg|png|jpg|gif|webp|avif|text")
+        ext = os.path.splitext(path)[1].lower()
+        if ext not in TYPES:
+            sys.exit(
+                "hdmxt: unsupported file type "
+                f"{ext or '(none)'}; known: {', '.join(sorted(k[1:] for k in TYPES))}"
+            )
+        kind, ctype = TYPES[ext]
+    cid = upload(path, ctype)
+    opts = {"kind": kind}
+    if args.title:
+        opts["title"] = args.title
+    push("content", args, src=cid, opts=opts)
+
+
+def cmd_hide(args) -> None:
+    push("hide", args)
+
+
+def cmd_toggle(args) -> None:
+    push("toggle", args)
+
+
+def cmd_minimize(args) -> None:
+    push("minimize", args)
+
+
+def cmd_restore(args) -> None:
+    push("restore", args)
+
+
+def cmd_toggle_min(args) -> None:
+    push("toggle-min", args)
+
+
+def cmd_fullscreen(args) -> None:
+    on = None
+    if args.state == "on":
+        on = True
+    elif args.state == "off":
+        on = False
+    push("fullscreen", args, opts={"on": on})
+
+
+def cmd_focus(args) -> None:
+    push("focus", args)
+
+
+def cmd_cycle(args) -> None:
+    push("cycle", args)
+
+
+def cmd_terminal(args) -> None:
+    push("terminal", args)
+
+
+def cmd_move(args) -> None:
+    step = args.px
+    dx, dy = {
+        "left": (-step, 0),
+        "right": (step, 0),
+        "up": (0, -step),
+        "down": (0, step),
+    }[args.dir]
+    push("move", args, opts={"dx": dx, "dy": dy})
+
+
+def wait_event(req: str, timeout: float) -> dict | None:
+    try:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.settimeout(timeout)
+        sock.connect(SOCK)
+    except OSError as exc:
+        sys.exit(f"hdmxt: event socket unavailable ({exc}); is hdmxtd running?")
+    try:
+        sock.sendall((json.dumps({"req": req}) + "\n").encode())
+        buf = b""
+        while not buf.endswith(b"\n"):
+            chunk = sock.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+    except socket.timeout:
+        return None
+    finally:
+        sock.close()
+    return json.loads(buf) if buf.strip() else None
+
+
+def cmd_pick(args) -> None:
+    items = sys.stdin.read().splitlines()
+    if not items:
+        sys.exit("hdmxt: pick: no items on stdin")
+    req = args.req or secrets.token_hex(6)
+    payload = json.dumps({"items": items, "prompt": args.prompt or ""}).encode()
+    request = urllib.request.Request(
+        BASE + "/hdmxt/content",
+        data=payload,
+        method="POST",
+        headers={"content-type": "application/json", "x-overlay-token": token()},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as r:
+            cid = json.load(r)["id"]
+    except (urllib.error.HTTPError, OSError) as exc:
+        sys.exit(f"hdmxt: pick upload failed: {exc}")
+    msg = {"cmd": "pick", "req": req, "src": cid, "session": session_for(args),
+           "opts": {"kind": "pick"}}
+    if args.window:
+        msg["name"] = args.window
+    api("/hdmxt/push", {"msg": {"v": 1, **msg}})
+    ev = wait_event(req, args.timeout)
+    if not ev:
+        sys.exit("hdmxt: pick: timeout")
+    if ev.get("type") != "pick":
+        sys.exit(f"hdmxt: pick: {ev.get('type')}")
+    print(ev["data"]["text"])
+
+
+def cmd_wait(args) -> None:
+    ev = wait_event(args.req, args.timeout)
+    if not ev:
+        sys.exit("hdmxt: wait: timeout")
+    print(json.dumps(ev, separators=(",", ":")))
+
+
+def cmd_complete(args) -> None:
+    what = args.what
+    if what == "commands":
+        print("\n".join(COMMANDS))
+        return
+    if what == "sessions":
+        for row in api("/hdmxt/sessions").get("sessions", []):
+            print(row["name"])
+        return
+    if what == "windows":
+        session = args.session or pane_session() or api("/hdmxt/registered").get("session")
+        if not session:
+            return
+        data = api("/hdmxt/windows?session=" + urllib.parse.quote(session))
+        for view in data.get("views", []):
+            for box in view.get("boxes", []):
+                print(box.get("name", ""))
+
+
+# --------------------------------------------------------------------- parser
+
+
+def add_window(p) -> None:
+    p.add_argument("--window", help="window name (default: focused, else last)")
+
+
+def add_req(p) -> None:
+    p.add_argument("--req", help="request id echoed in events")
+
+
+def main() -> None:
+    for sig in (signal.SIGTTOU, signal.SIGTTIN):
+        try:
+            signal.signal(sig, signal.SIG_IGN)
+        except (ValueError, OSError):
+            pass
+
+    epilog = """examples:
+  hdmxt register
+      register this herdr session; prints the session name
+
+  hdmxt --session right show-overlay --window notes 'hello'
+      show text in the 'notes' window of another session
+
+  hdmxt file ~/report.html
+      html, svg, png, jpg, gif, webp, avif or txt; type from the extension
+
+  hdmxt file - --type svg < logo.svg
+      stdin needs an explicit type
+
+  hdmxt --session left minimize-overlay
+      collapse that session's overlay
+
+  hdmxt windows / hdmxt sessions
+      list windows in this session / registered sessions
+
+  printf 'one\\ntwo\\n' | hdmxt pick
+      pick a line; the choice is printed on stdout
+
+completion:
+  installed by scripts/install.sh; manually: source scripts/hdmxt.bash
+
+One name: the herdr session. A window is a named box inside it.
+"""
+    ap = argparse.ArgumentParser(
+        prog="hdmxt",
+        description="control the web overlay for a herdr session",
+        epilog=epilog,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    ap.add_argument("-s", "--session", help="herdr session name (default: current/registered)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    register = sub.add_parser("register", help="register this herdr session")
+    register.add_argument("--view", help=argparse.SUPPRESS)
+    register.set_defaults(func=cmd_register)
+
+    sessions = sub.add_parser("sessions", help="list registered sessions")
+    sessions.set_defaults(func=cmd_sessions)
+
+    windows = sub.add_parser("windows", help="list overlay windows")
+    windows.set_defaults(func=cmd_windows)
+
+    show = sub.add_parser("show-overlay", help="show text in the overlay")
+    show.add_argument("text", nargs="?", help="text to display")
+    show.add_argument("--title")
+    add_window(show)
+    add_req(show)
+    show.set_defaults(func=cmd_show)
+
+    file_p = sub.add_parser("file", help="show a file (html, svg, image, text)")
+    file_p.add_argument("file", help="path, or - for stdin")
+    file_p.add_argument("--type", choices=["html", "svg", "png", "jpg", "gif", "webp", "avif", "text"])
+    file_p.add_argument("--title")
+    add_window(file_p)
+    add_req(file_p)
+    file_p.set_defaults(func=cmd_file)
+
+    for name, func, text in (
+        ("hide-overlay", cmd_hide, "hide the overlay"),
+        ("close-overlay", cmd_hide, "close the overlay"),
+        ("toggle-overlay", cmd_toggle, "hide, or bring back the last overlay"),
+        ("minimize-overlay", cmd_minimize, "collapse to the bottom bar"),
+        ("restore-overlay", cmd_restore, "restore from the bottom bar"),
+        ("toggle-min-overlay", cmd_toggle_min, "collapse or restore"),
+        ("focus-overlay", cmd_focus, "focus the overlay"),
+        ("cycle-overlay", cmd_cycle, "cycle focus: terminal -> windows -> terminal"),
+        ("focus-terminal", cmd_terminal, "focus the terminal"),
+    ):
+        p = sub.add_parser(name, help=text)
+        add_window(p)
+        p.set_defaults(func=func)
+
+    fs = sub.add_parser("fullscreen-overlay", help="toggle or set fullscreen")
+    fs.add_argument("state", nargs="?", choices=["on", "off"])
+    add_window(fs)
+    fs.set_defaults(func=cmd_fullscreen)
+
+    move = sub.add_parser("move-overlay", help="nudge the overlay")
+    move.add_argument("dir", choices=["left", "right", "up", "down"])
+    move.add_argument("--px", type=int, default=24)
+    add_window(move)
+    move.set_defaults(func=cmd_move)
+
+    pick = sub.add_parser("pick", help="pick one line from stdin")
+    pick.add_argument("--prompt")
+    pick.add_argument("--req")
+    pick.add_argument("--timeout", type=float, default=120.0)
+    add_window(pick)
+    pick.set_defaults(func=cmd_pick)
+
+    wait = sub.add_parser("wait", help="wait for one event by request id")
+    wait.add_argument("--req", required=True)
+    wait.add_argument("--timeout", type=float, default=30.0)
+    wait.set_defaults(func=cmd_wait)
+
+    complete = sub.add_parser("complete", help=argparse.SUPPRESS)
+    complete.add_argument("what", choices=["commands", "sessions", "windows"])
+    complete.set_defaults(func=cmd_complete)
+
+    args = ap.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

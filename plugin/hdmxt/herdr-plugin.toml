@@ -1,0 +1,45 @@
+id = "local.hdmxt"
+name = "Terminal overlay"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Control the ttyd web overlay from herdr. Actions call /opt/hdmxt/bin/hdmxt; without a controlling terminal the CLI pushes over HTTP and the page long-polls."
+platforms = ["linux"]
+
+# Every action is a thin wrapper. herdr runs them as background commands with
+# no tty, so the CLI falls back to POST /hdmxt/push and the page picks the command
+# up from its long poll.
+
+[[actions]]
+id = "toggle"
+title = "Overlay: toggle"
+command = ["/opt/hdmxt/bin/hdmxt", "toggle-overlay"]
+
+[[actions]]
+id = "cycle"
+title = "Overlay: cycle focus"
+command = ["/opt/hdmxt/bin/hdmxt", "cycle-overlay"]
+
+[[actions]]
+id = "hide"
+title = "Overlay: hide"
+command = ["/opt/hdmxt/bin/hdmxt", "hide-overlay"]
+
+[[actions]]
+id = "toggle-min"
+title = "Overlay: minimize / restore"
+command = ["/opt/hdmxt/bin/hdmxt", "toggle-min-overlay"]
+
+[[actions]]
+id = "fullscreen"
+title = "Overlay: fullscreen"
+command = ["/opt/hdmxt/bin/hdmxt", "fullscreen-overlay"]
+
+[[actions]]
+id = "focus"
+title = "Overlay: focus"
+command = ["/opt/hdmxt/bin/hdmxt", "focus-overlay"]
+
+[[actions]]
+id = "terminal"
+title = "Overlay: focus terminal"
+command = ["/opt/hdmxt/bin/hdmxt", "focus-terminal"]

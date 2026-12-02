@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ov-page</title>
+<style>body{font:16px system-ui;margin:16px;background:#fff;color:#111}</style>
+<h1 id="mark">OV-PAGE-MARK</h1>
+<p>sandboxed page</p>
+<script>
+  // Must fail: the iframe is sandboxed without allow-same-origin.
+  try { parent.__pwned = 1; } catch (e) { document.body.dataset.blocked = e.name; }
+  document.body.dataset.ran = "1";
+</script>

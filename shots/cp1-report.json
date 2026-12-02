@@ -1,0 +1,62 @@
+{
+  "view": "vez9u1kwox35mx6gx10o",
+  "ws": "open",
+  "rows": 39,
+  "cols": 125,
+  "renderer": "webgl",
+  "buffer_tail": [
+    "root@b403c138a319:/work/hdmxt# printf 'CP1-STILL-OK\\n'",
+    "CP1-STILL-OK",
+    "root@b403c138a319:/work/hdmxt#"
+  ],
+  "console": [
+    [
+      "log",
+      "[ttyd] websocket connection opened"
+    ],
+    [
+      "log",
+      "[ttyd] WebGL renderer loaded"
+    ],
+    [
+      "log",
+      "[ttyd] Zmodem enabled"
+    ],
+    [
+      "log",
+      "[ttyd] trzsz enabled"
+    ],
+    [
+      "log",
+      "[ttyd] Sixel enabled"
+    ],
+    [
+      "log",
+      "[ttyd] setting Unicode version: 11"
+    ],
+    [
+      "warning",
+      "[GroupMarkerNotSet(crbug.com/242999)!:A0B01C0034330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content."
+    ],
+    [
+      "log",
+      "[overlay] terminal attached, osc 7777 registered"
+    ],
+    [
+      "warning",
+      "[.WebGL-0x2b9c000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    ],
+    [
+      "warning",
+      "[.WebGL-0x2b9c000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    ],
+    [
+      "warning",
+      "[.WebGL-0x2b9c000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    ],
+    [
+      "warning",
+      "[.WebGL-0x2b9c000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    ]
+  ]
+}
